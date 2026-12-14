@@ -113,6 +113,7 @@ class Utils:
             "noTail": False
         }
         self.color = None
+        self.gillColor = None
         self.eyeColor = None
         self.dark = False
         self.currAction = 'idle'
@@ -145,6 +146,7 @@ class Utils:
             "noTail": False
         }
         self.color = None
+        self.gillColor = None
         self.eyeColor = None
         self.dark = False
         self.currAction = 'idle'
@@ -157,7 +159,8 @@ class Utils:
         self.setPhysicalTraits()
 
         self.setIsDark()
-        self.color = self.setColor()
+        self.color = self.setColor(self.dark)
+        self.gillColor = self.setGillColor()
 
     def setFoodPrefs(self):
 
@@ -283,10 +286,10 @@ class Utils:
                 self.physicalTraits["closedEyes"] = True
 
         if self.stats["bal"] < 0.35:
-            if random.random() <= 0.09:
+            if random.random() <= 0.07:
                 self.physicalTraits["noTail"] = True
         else:
-            if self.stats["bal"] < 0.85 and random.random() <= 0.04:
+            if self.stats["bal"] < 0.85 and random.random() <= 0.03:
                 self.physicalTraits["noTail"] = True
 
 
@@ -300,7 +303,7 @@ class Utils:
             self.dark = False
             self.eyeColor = (29,29,29)
 
-    def setColor(self):
+    def setColor(self,dark):
         rng1 = self.mathf.rng()
         rng2 = self.mathf.rng()
         rng3 = self.mathf.rng()
@@ -313,14 +316,23 @@ class Utils:
         hue = (0.15 + 0.43 * rng2 + (rng3 - 0.15 + 0.43 * rng2) * ((rng4)**1.5-self.stats["met"])) * 360
         sat = rng5 ** (0.3+0.2*self.stats["stealth"])
 
-        if self.dark:
+        if dark:
             v = 1 - (0.9 * rng6 + 0.9) ** (1.5-self.stats["stealth"])
-            self.eyeColor = (255,255,255)
         else:
             v = (0.75 * rng6 + 0.75) ** (1.5-self.stats["stealth"])
-            self.eyeColor = (0,0,0)
 
         lum = self.mathf.clamp01(v)
+
+        color = self.mathf.hslTorgb(hue,sat,lum)
+
+        return color
+
+    def setGillColor(self):
+
+        hue = random.random()
+
+        sat = 0.7 + random.random() * 0.3
+        lum = 0.4 + random.random() * 0.2
 
         color = self.mathf.hslTorgb(hue,sat,lum)
 
@@ -490,6 +502,7 @@ class Slugpup:
         self.physicalTraits = None
         self.color = None
         self.eyeColor = None
+        self.gillColor = None
         self.dark = None
 
         self.currAction = 'idle'
@@ -517,6 +530,7 @@ class Slugpup:
         self.physicalTraits = utils.physicalTraits
         self.color = utils.color
         self.eyeColor = utils.eyeColor
+        self.gillColor = utils.gillColor
         self.dark = utils.dark
 
         self.foodPrefs = [0] * 17
@@ -541,11 +555,8 @@ class Slugpup:
 
         self.drawPup(self.currAction)
 
-
     def drawUI(self):
         wid = DISPLAY_WIDTH
-
-
 
 
     def drawPup(self,state):
@@ -604,6 +615,18 @@ class Slugpup:
                 headSur.blit(head_sheet, (0,0), (0,0,48,48))
             headSur.set_colorkey(GREENSCREEN)
 
+            if self.physicalTraits["gills"] == True:
+                if self.idleLower:
+                    gillSur.blit(gill_sheet, (0,0), (48,0,48,48))
+                else:
+                    gillSur.blit(gill_sheet, (0,0), (0,0,48,48))
+                gillSur.set_colorkey(GREENSCREEN)
+
+                with pygame.PixelArray(gillSur) as gillImg:
+                    gillImg.replace(PUP_EYES,self.gillColor)
+
+                headSur.blit(gillSur, (0,0), (0,0,48,48))
+
             if self.physicalTraits["fluffy"]:
                 if self.earTwitch:
                     fluffSur.blit(fluff_sheet, (0,0), (48,0,48,48))
@@ -612,13 +635,6 @@ class Slugpup:
                 fluffSur.set_colorkey(GREENSCREEN)
                 headSur.blit(fluffSur)
 
-            if self.physicalTraits["gills"] == True:
-                if self.idleLower:
-                    gillSur.blit(gill_sheet, (0,0), (48,0,48,48))
-                else:
-                    gillSur.blit(gill_sheet, (0,0), (0,0,48,48))
-                gillSur.set_colorkey(GREENSCREEN)
-                headSur.blit(gillSur, (0,0), (0,0,48,48))
 
             headYOffset = 0
             if self.stats["size"] <= 0.35:
