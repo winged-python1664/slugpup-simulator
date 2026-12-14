@@ -12,9 +12,13 @@ pygame.font.init()
 DISPLAY_WIDTH = 450
 DISPLAY_HEIGHT = 500
 
+icon_img = pygame.image.load('sprites/icon.png')
+
+
 font = pygame.font.Font('font/Minecraft.ttf', 20)
 gameDisplay = pygame.display.set_mode((DISPLAY_WIDTH,DISPLAY_HEIGHT))
 pygame.display.set_caption('Slugpup Simulator 9000')
+pygame.display.set_icon(icon_img)
 clock = pygame.time.Clock()
 
 
