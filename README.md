@@ -20,5 +20,6 @@ Is this a good solution? Probably not, but it works as far as I can tell
 This is also unfinished atm!! At the time of writing this README, there's no UI at all and food preferences are entirely unused. I will possibly update this at some point soon hopefully maybe, and its quite possible I already have and just forgot to change the README
 
 
-Poke me on [my tumblr](https://www.tumblr.com/winged-python)
+Poke me on [my tumblr](https://www.tumblr.com/winged-python)!
+
 If its within a few months of this getting published (12/13/26) feel free to ask for more things/updates! Also fine to ask/talk past that time period, I just doubt I'll have the motivation to do anything about it lol
