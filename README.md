@@ -23,3 +23,6 @@ This is also unfinished atm!! At the time of writing this README, there's no UI 
 Poke me on [my tumblr](https://www.tumblr.com/winged-python)!
 
 If its within a few months of this getting published (12/13/26) feel free to ask for more things/updates! Also fine to ask/talk past that time period, I just doubt I'll have the motivation to do anything about it lol
+
+## The font
+The font used is ByteBounce, and was creates by [HipFonts](https://hipfonts.com/)

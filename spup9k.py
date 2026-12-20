@@ -4,6 +4,8 @@ import math
 import random
 import time
 import colorsys
+import json
+import os
 
 pygame.init()
 pygame.font.init()
@@ -13,17 +15,39 @@ DISPLAY_WIDTH = 450
 DISPLAY_HEIGHT = 500
 
 icon_img = pygame.image.load('sprites/icon.png')
+SAVE_FILE = 'saved_pups.json'
 
-
-font = pygame.font.Font('font/Minecraft.ttf', 20)
 gameDisplay = pygame.display.set_mode((DISPLAY_WIDTH,DISPLAY_HEIGHT))
 pygame.display.set_caption('Slugpup Simulator 9000')
 pygame.display.set_icon(icon_img)
 clock = pygame.time.Clock()
 
+FONT_SIZE_PERS_TEXT = 15
+FONT_SIZE_SAVE_TEXT = 30
+FONT_SIZE_TYPE_HEADER = 45
+
+fontPersText = pygame.font.Font('font/ByteBounce.ttf', FONT_SIZE_PERS_TEXT)
+fontSaveText = pygame.font.Font('font/ByteBounce.ttf', FONT_SIZE_SAVE_TEXT)
+fontHeaderText = pygame.font.Font('font/ByteBounce.ttf', FONT_SIZE_TYPE_HEADER)
+
+IDLE_ANIM_INTERVAL = 0.5
+BLINK_INTERVAL = 1.5
+BLINK_STAY_CLOSED = 0.3
+EAR_TWITCH_INTERVAL = 2.25
+EAR_STAY_TWITCHED = 0.3
+
+NRG_MOD = {
+'hyper': 0.4,
+'high': 0.75,
+'med': 1,
+'low': 1.35,
+'eepy': 2
+}
+
 
 BLACK = (0,0,0)
 WHITE = (255,255,255)
+DARKER_GRAY = (50,50,50)
 DARK_GRAY = (80,80,80)
 GRAY = (110,110,110)
 LIGHT_GRAY = (150,150,150)
@@ -33,52 +57,60 @@ PUP_BODY = (254,128,163)
 PUP_EYES = (47,33,55)
 GILLS = (15,221,157)
 
-FOODS = {
-"batfly": ['nrg','dom'],
-"blue_fruit": ['nrv','nrg'],
-"bubble_fruit": ['sym','agg'],
-"jellyfish": ['nrg','nrv'],
-"slime_mold": ['nrg','agg'],
-"eggbug_egg": ['dom','nrg'],
-"firebug_egg": ['agg','sym'],
-"poppycorn": ['dom','brv'],
-"gooieduck": ['sym','brv'],
-"lilypuck": ['agg','nrv'],
-"glow_weed": ['nrv','nrg'],
-"dandelion_peach": ['brv','dom'],
-"neuron": ['brv','nrv'],
-"adult_centi": ['brv','dom'],
-"baby_centi": ['nrg','agg'],
-"vulture_grub": ['dom','brv'],
-"noot": ['agg','sym'],
-"hazer": ['nrv','sym'],
-"pomegranate": ['nrg','brv']
-}
+FOODS = [
+"batfly",
+"blue_fruit",
+"bubble_fruit",
+"jellyfish",
+"slime_mold",
+"eggbug_egg",
+"firebug_egg",
+"poppycorn",
+"gooieduck",
+"lilypuck",
+"glow_weed",
+"dandelion_peach",
+"neuron",
+"adult_centi",
+"baby_centi",
+"vulture_grub",
+"noot",
+"hazer",
+"pomegranate",
+"fire_egg"
+]
 
-"""
-savedPups = {
-0: {
-"id": 0,
-"name": None,
-"personality": {
-    "agg": 0,
-    "brv": 0,
-    "dom": 0,
-    "nrg": 0,
-    "nrv": 0,
-    "sym": 0
-},
-"color": (190,50,200)
-}
-}
-"""
+FOOD_ROW_0 = [
+"blue_fruit",
+"bubble_fruit",
+"slime_mold",
+"poppycorn",
+"gooieduck",
+"lilypuck",
+"glow_weed",
+"dandelion_peach",
+"pomegranate"
+] # vegetarian stuff
+FOOD_ROW_1 = [
+"batfly",
+"jellyfish",
+"eggbug_egg",
+"neuron",
+"hazer",
+"vulture_grub",
+"firebug_egg",
+"baby_centi",
+"noot"
+]
 
 
 class GameKeyInput:
 
     def __init__(self):
-        self.leftClick = self.Keyname('idle',False)
+        self.leftClick = self.Keyname('idle',False) # other status is 'pressed' unless otherwise specified
         self.refresh = self.Keyname('idle',False)
+        self.save = self.Keyname('idle',False)
+        self.load = self.Keyname('idle',False)
 
     class Keyname:
 
@@ -121,6 +153,106 @@ class Utils:
         self.foodPrefs = [0] * 18
 
         self.mathf = self.MathThings()
+
+    def savePup(self,name):
+
+        saveName = name
+        if self.checkValidName(name):
+            for i in range(0,10):
+                print(str(name),str(i))
+                if self.checkValidName((str(name),str(i))):
+                    continue
+                else:
+                    saveName = str(f"{name}{i}")
+                    break
+
+        pupData = {
+            "name": saveName,
+            "personality": self.personality,
+            "stats": self.stats,
+            "physical_traits": self.physicalTraits,
+            "color": self.color,
+            "gill_color": self.gillColor,
+            "eye_color": self.eyeColor,
+            "dark": self.dark,
+            "food_prefs": self.foodPrefs
+        }
+
+        if os.path.exists(SAVE_FILE):
+            with open(SAVE_FILE,'r') as file:
+                data = json.load(file)
+            data.append(pupData)
+        else:
+            data = [pupData]
+
+        with open(SAVE_FILE,'w') as file:
+            json.dump(data,file,indent=4)
+
+        print(f"saved pup {saveName}!")
+        pup.inputtedText = ""
+
+    def getSavedPups(self,all=False,name=None):
+
+        with open(SAVE_FILE,'r',encoding='utf-8') as file:
+            data = json.load(file)
+
+        savedPups = {}
+
+        for i in range(0,len(data)):
+            savedPups[data[i]["name"]] = i
+
+        if all:
+            return savedPups
+
+        if name != None:
+            if self.checkValidName(name):
+                index = savedPups.get(name)
+                return data[index]
+
+    def checkValidName(self,name):
+
+        validNames = self.getSavedPups(all=True)
+
+        for i in validNames.keys():
+            if i == name:
+                return True
+
+        print("invalid name!")
+        print(f"total names: {validNames}")
+        return False
+
+    def loadPup(self,name):
+
+        # with open(SAVE_FILE,'r',encoding='utf-8') as file:
+            # data = json.load(file)
+
+        info = self.getSavedPups(name=name)
+
+        # info = index
+
+        color = tuple(info["color"])
+        eye_color = tuple(info["eye_color"])
+        gill_color = tuple(info["gill_color"])
+
+        pup.personality = info["personality"] 
+        pup.stats = info["stats"]
+        pup.physicalTraits = info["physical_traits"]
+        pup.color = color
+        pup.eyeColor = eye_color
+        pup.gillColor = gill_color
+        pup.dark = info["dark"]
+
+        """
+        tupleVars = ["color","eye_color","gill_color"]
+
+        for var in tupleVars:
+            newVar = []
+            for i in range(data[name][var]):
+                newVar.append(data[name][var][i])
+
+            data[name][var] = tuple(newVar)
+"""
+        
 
     def rando(self):
 
@@ -195,54 +327,50 @@ class Utils:
                     num2 = pers["nrg"]
                     break
                 case 6:
-                    num = pers["agg"]
-                    num2 = pers["sym"]
-                    break
-                case 7:
                     num = pers["dom"]
                     num2 = pers["brv"]
                     break
-                case 8:
+                case 7:
                     num = pers["sym"]
                     num2 = pers["brv"]
                     break
-                case 9:
+                case 8:
                     num = pers["agg"]
                     num2 = pers["nrv"]
                     break
-                case 10:
+                case 9:
                     num = pers["nrv"]
                     num2 = pers["nrg"]
                     break
-                case 11:
+                case 10:
                     num = pers["brv"]
                     num2 = pers["dom"]
                     break
-                case 12:
+                case 11:
                     num = pers["brv"]
                     num2 = pers["nrv"]
                     break
-                case 13:
+                case 12:
                     num = pers["brv"]
                     num2 = pers["dom"]
                     break
-                case 14:
+                case 13:
                     num = pers["nrg"]
                     num2 = pers["agg"]
                     break
-                case 15:
+                case 14:
                     num = pers["dom"]
                     num2 = pers["brv"]
                     break
-                case 16:
+                case 15:
                     num = pers["agg"]
                     num2 = pers["sym"]
                     break
-                case 17:
+                case 16:
                     num = pers["nrv"]
                     num2 = pers["sym"]
                     break
-                case 18:
+                case 17:
                     num = pers["nrg"]
                     num2 = pers["brv"]
                     break
@@ -291,7 +419,6 @@ class Utils:
         else:
             if self.stats["bal"] < 0.85 and random.random() <= 0.03:
                 self.physicalTraits["noTail"] = True
-
 
     def setIsDark(self):
         darkChance = 0.3 + (0.2 * self.stats["stealth"])
@@ -379,43 +506,9 @@ class Utils:
 
 
     class MathThings:
-
-        def round(self,num):
-            x = str(num)
-            n = []
-            new = []
-
-            for i in range(0,x.count("") - 1):
-                if x[i] != ".":
-                    n.append(int(x[i]))
-                else:
-                    n.append(x[i])
-
-            if len(n) >= 5:
-
-                if n[4] >= 5:
-                    if n[3] + 1 <= 9:
-                        n[3] += 1
-                    else:
-                        n[3] = 0
-                        if n[2] + 1 <= 9:
-                            n[2] += 1
-                        else:
-                            n[2] = 0
-                            n[0] = 1
-
-            if len(n) >= 4:
-                new = [n[0],n[1],n[2],n[3]]
-            else:
-                new = [n[0],n[1],n[2]]
-
-            if new[0] == 1:
-                for i in range(2,len(new)):
-                    new[i] = 0
-
-            newNum = ''.join(str(g) for g in new)
-
-            return newNum
+        # the majority of this is just recreations of the same things in Rain World's code
+        # I'm learning as I go with coding, and I'm not done with a formal math education
+        # so I don't really know what I'm doing too much when it comes to this stuff
 
         def rng(self):
             n = random.randint(0,100)
@@ -455,6 +548,11 @@ class Utils:
             return result
 
         def clamp(self,val,min,max):
+            """
+            :param val: the number getting clamped to a range
+            :param min: the minimum possible value to clamp to
+            :param max: the maximum possible value to clamp to
+            """
 
             flag = True if val < min else False
             if flag:
@@ -467,6 +565,12 @@ class Utils:
             return val
 
         def clamp01(self,val):
+            """
+            :param val: the number getting clamped to a range of 0-1
+            
+            if val is greater than 1 or less than 0, it becomes 1 or 0, respectively
+            if its in between, no change
+            """
 
             flag = True if val < 0 else False
             result = 0
@@ -483,6 +587,9 @@ class Utils:
 
 
         def hslTorgb(self,h,s,l):
+            """
+            colorsys hsl_to_rgb + moving from 0-1 range to 0-255 range
+            """
 
             r,g,b = colorsys.hls_to_rgb(h,l,s)
 
@@ -507,6 +614,11 @@ class Slugpup:
 
         self.currAction = 'idle'
         self.eyeState = 'open'
+        self.nrgMod = 'med'
+        # self.stateChangeTime = time.time()
+
+        self.foodShown = False
+        self.foodRect = None
 
         self.idleLower = False
         self.blinking = False
@@ -518,10 +630,20 @@ class Slugpup:
 
         self.foodPrefs = [0] * 17
 
+        self.savedPup = False
+        self.typingState = None
+        self.inputtedText = ""
         self.escapeCount = 0
         self.rerollNoBW()
 
+        self.elements = {}
+        self.iconButtons = [[],[]]
+        self.saveRect = None
+
     def reroll(self):
+        """
+        randomizing the slugpup
+        """
 
         utils.rando()
 
@@ -533,39 +655,212 @@ class Slugpup:
         self.gillColor = utils.gillColor
         self.dark = utils.dark
 
-        self.foodPrefs = [0] * 17
+        self.foodPrefs = utils.foodPrefs
+
+    def checkBW(self,color):
+        colorCheck = {
+            0: 0,
+            1: 0,
+            2: 0
+        }
+
+        for i in range(0,3):
+            if color[i] <= 15:
+                colorCheck[i] = 1
+            if color[i] >= 243:
+                colorCheck[i] = 2
+
+        totLows = sum(1 for c in colorCheck.values() if c == 1)
+        totHighs = sum(1 for c in colorCheck.values() if c == 2)
+
+        if totLows == 3:
+            return False
+        if totHighs == 3:
+            return False
+        if totLows == 0 and totHighs == 0:
+            return True
+
+        return True
 
     def rerollNoBW(self):
+        """
+        randomizing repeatedly until the pup isn't pure black/white
+        """
 
         self.reroll()
 
-        while self.color in [(0,0,0), (255,255,255)] and self.escapeCount < 50:
+        # new function to make less perceptually white/black pups
+        while self.checkBW(self.color) == False and self.escapeCount < 50:
             self.reroll()
             self.escapeCount += 1
+
+        self.savedPup = False
 
         if self.physicalTraits["closedEyes"]:
             self.eyeState = 'closed'
         else:
             self.eyeState = 'open'
 
+        self.nrgMod = 'med'
+
+        if self.personality["nrg"] >= 0.65:
+            self.nrgMod = 'high'
+        if self.personality["nrg"] <= 0.35:
+            self.nrgMod = 'low'
+        if self.personality["nrg"] <= 0.05:
+            self.nrgMod = 'eepy'
+        if self.personality["nrg"] >= 0.95:
+            self.nrgMod = 'hyper'
+
         self.escapeCount = 0
-        print(f"color: {self.color} size: {self.stats["size"]} bal: {self.stats["bal"]} met: {self.stats["met"]}")
+        print(f"color: {self.color} size: {self.stats["size"]} bal: {self.stats["bal"]} met: {self.stats["met"]} nrg: {self.nrgMod}")
 
     def draw(self):
 
         self.drawPup(self.currAction)
 
-    def drawUI(self):
-        wid = DISPLAY_WIDTH
+        self.drawFoodDisplay()
 
+        self.drawPersInfo()
+
+        if self.typingState != None:
+            self.drawTextInput(self.typingState)
+
+    def drawFoodDisplay(self):
+
+        if self.foodShown == False:
+            foodRectHeight = 30
+            self.foodRect = pygame.Rect((0,DISPLAY_HEIGHT - foodRectHeight,DISPLAY_WIDTH,foodRectHeight))
+            foodSur = pygame.Surface((DISPLAY_WIDTH,foodRectHeight))
+            foodSur.fill(DARK_GRAY)
+
+            dotDotDot = pygame.image.load('sprites/epsilon.png').convert_alpha()
+            dotDotDot.set_colorkey(GREENSCREEN)
+
+            dotDotDot = pygame.transform.scale_by(dotDotDot, 6)
+
+            epsilonX = self.foodRect.width // 2 - dotDotDot.width // 2
+            epsilonY = self.foodRect.height // 2 - dotDotDot.height // 2
+
+            foodSur.blit(dotDotDot, (epsilonX,epsilonY))
+
+        else:
+            foodRectHeight = 100
+            self.foodRect = pygame.Rect((0,DISPLAY_HEIGHT-foodRectHeight,DISPLAY_WIDTH,foodRectHeight))
+            foodSur = pygame.Surface((DISPLAY_WIDTH,foodRectHeight))
+            foodSur.fill(DARK_GRAY)
+
+            iconSheet = pygame.image.load('sprites/food_icons.png').convert_alpha()
+            iconSize = 48
+
+            for r in range(0,2):
+                for c in range(0,9):
+                    foodIconSur = pygame.Surface((24,24))
+                    foodIconSur.blit(iconSheet, (0,0), (c*24,r*24,24,24))
+                    foodIconSur.set_colorkey(GREENSCREEN)
+
+                    foodIconSur = pygame.transform.scale(foodIconSur, (iconSize,iconSize))
+
+                    iconRect = foodIconSur.get_rect()
+
+                    foodSur.blit(foodIconSur, (0,0), ((iconSize*c + 1)/-1,(iconSize*r+1)/-1,foodSur.width,foodSur.height))
+
+                    if r == 0:
+                        if len(self.iconButtons[0]) < c + 1:
+                            self.iconButtons[0].append(iconRect)
+                    else:
+                        if len(self.iconButtons[1]) < c + 1:
+                            self.iconButtons[1].append(iconRect)
+
+        gameDisplay.blit(foodSur, (0,DISPLAY_HEIGHT-foodRectHeight))
+
+    def drawUI(self):
+
+        textBoxImg = pygame.image.load('sprites/box.png')
+
+        self.elements["persInfoSur"] = pygame.Surface((50,15)).convert_alpha()
+        self.elements["persInfoSur"].blit(textBoxImg)
+        self.elements["persInfoSur"].set_colorkey(GREENSCREEN)
+
+        textPers = fontPersText.render("Personality", False, WHITE)
+        self.elements["persInfoSur"] = pygame.transform.scale(self.elements["persInfoSur"], (textPers.width + 4,textPers.height + 4))
+
+        self.elements["persInfoSur"].blit(textPers, (0,0), ((self.elements["persInfoSur"].width // 2 - textPers.width // 2) - 4,(self.elements["persInfoSur"].height // 2 - textPers.height // 2) - 4,textPers.width + 5,textPers.height + 5))
+        self.elements["persInfoSur"] = pygame.transform.scale_by(self.elements["persInfoSur"],3)
+
+        gameDisplay.blit(self.elements["persInfoSur"])
+
+    def drawSaveButton(self):
+        saveSur = pygame.Surface((75,35))
+        saveSur.fill(PUP_BODY)
+
+        if self.savedPup:
+            saveText = fontSaveText.render("saved!",False,WHITE)
+        else:
+            saveText = fontSaveText.render("save",False,WHITE)
+
+        saveSur.blit(saveText, (saveSur.width/2 - saveText.width/2,saveSur.height/2 - saveText.height/2))
+
+        gameDisplay.blit(saveSur, (DISPLAY_WIDTH-saveSur.width,0))
+
+        # self.saveRect = pygame.Rect((75,35,DISPLAY_WIDTH-75,0))
+        self.saveRect = pygame.draw.rect(gameDisplay, GREENSCREEN, (75,35,DISPLAY_WIDTH-75,0))
+
+    def drawTextInput(self,state="save"):
+
+        mainWindowSur = pygame.Surface((DISPLAY_WIDTH//2,DISPLAY_HEIGHT//3))
+        mainWindowSur.fill(PUP_BODY)
+
+        inputBox = pygame.Surface((mainWindowSur.width-mainWindowSur.width//6,mainWindowSur.height//4))
+        inputBox.fill(GRAY)
+
+        label = fontHeaderText.render(state,False,WHITE)
+        mainWindowSur.blit(label, (5,0))
+
+        if self.inputtedText is not None:
+            inputText = fontSaveText.render(self.inputtedText,False,WHITE)
+            inputBox.blit(inputText)
+
+        mainWindowSur.blit(inputBox, (mainWindowSur.width/2-inputBox.width/2,mainWindowSur.height/2-inputBox.height/2))
+
+        gameDisplay.blit(mainWindowSur, (DISPLAY_WIDTH/2-mainWindowSur.width/2,DISPLAY_HEIGHT/2-mainWindowSur.height/2))
+
+    def drawPersInfo(self):
+        wid = DISPLAY_WIDTH
+        height = DISPLAY_HEIGHT
+
+        persBox = pygame.Surface((wid/2,height/2)).convert_alpha()
+        persBox.fill(GREENSCREEN)
+        persBox.set_colorkey(GREENSCREEN)
+
+        textList = []
+
+        for key in self.personality.keys():
+            textList.append(fontPersText.render(f"{key}: {round(self.personality[key],2)}",False,WHITE))
+
+        for i in range(0,6):
+            if i <= 2:
+                persBox.blit(textList[i], (0,0), (i * -58 -3,-1,textList[i].width * 4,textList[i].height * 4))
+            else:
+                persBox.blit(textList[i], (0,0), ((i - 3) * -58 -3,-13,textList[i].width * 4,textList[i].height * 4))
+
+        persBox = pygame.transform.scale2x(persBox)
+
+        gameDisplay.blit(persBox)
 
     def drawPup(self,state):
+        """
+        this is kinda a mess lol
+        once I add more states I'll move most things outside the if block
+        """
 
         wid = DISPLAY_WIDTH - (DISPLAY_WIDTH // 6)
         hgt = wid
 
         xPos = (DISPLAY_WIDTH - wid) // 2
         yPos = (DISPLAY_WIDTH - hgt) // 2
+
+        ngMd = NRG_MOD.get(self.nrgMod)
 
         if state == 'idle':
 
@@ -582,29 +877,28 @@ class Slugpup:
             gillSur = pygame.Surface((48,48)).convert_alpha()
             fluffSur = pygame.Surface((48,48)).convert_alpha()
 
-            if time.time() - self.idleAnimStart > 0.5:
+            if time.time() - self.idleAnimStart > IDLE_ANIM_INTERVAL * ngMd:
                 self.idleLower = not self.idleLower
                 self.idleAnimStart = time.time()
 
-            if not self.blinking and time.time() - self.blinkStart > 1.5:
+            if not self.blinking and time.time() - self.blinkStart > BLINK_INTERVAL * ngMd:
                 if random.random() < 0.02:
                     self.eyeState = 'closed'
                     self.blinkStart = time.time()
                     self.blinking = True
 
-            if self.blinking and time.time() - self.blinkStart > 0.3:
+            if self.blinking and time.time() - self.blinkStart > BLINK_STAY_CLOSED * ngMd:
                 if self.physicalTraits["closedEyes"] == False:
                     self.eyeState = 'open'
                 self.blinking = False
                 self.blinkStart = time.time()
 
-
-            if not self.earTwitch and time.time() - self.earStart > 2.25:
+            if not self.earTwitch and time.time() - self.earStart > EAR_TWITCH_INTERVAL * ngMd:
                 if random.random() < 0.015:
                     self.earTwitch = True
                     self.earStart = time.time()
 
-            if self.earTwitch and time.time() - self.earStart > 0.3:
+            if self.earTwitch and time.time() - self.earStart > EAR_STAY_TWITCHED * ngMd:
                 self.earTwitch = False
                 self.earStart = time.time()
 
@@ -694,14 +988,44 @@ class Slugpup:
             except:
                 print("color:",self.color)
 
-            gameDisplay.blit(pupSur, (xPos,yPos))
+        gameDisplay.blit(pupSur, (xPos,yPos))
 
     def gameAction(self):
 
-        if key.refresh.trig:
-            self.rerollNoBW()
-            key.refresh.trig = False
+        if self.typingState == None:
 
+            if key.refresh.trig:
+                self.rerollNoBW()
+                key.refresh.trig = False
+
+            if key.save.trig:
+                if self.savedPup == False:
+                    self.typingState = 'save'
+
+                key.save.trig = False
+
+            if key.load.trig:
+                self.typingState = 'load'
+
+                key.load.trig = False
+
+            if key.leftClick.trig:
+                if self.foodShown and self.foodRect != None:
+                    for r in range(0,2):
+                        for c in range(0,9):
+                            if self.iconButtons[r][c].collidepoint(pygame.mouse.get_pos()):
+                                print("icon button clicked")
+
+                if self.foodRect != None:
+                    if self.foodRect.collidepoint(pygame.mouse.get_pos()):
+                        self.foodShown = not self.foodShown
+
+                if self.saveRect != None:
+                    if self.saveRect.collidepoint(pygame.mouse.get_pos()):
+                        print("save sur clicked")
+                        self.typingState = 'save'
+
+                key.leftClick.trig = False
 
 
 
@@ -716,21 +1040,62 @@ def gameloop():
                 gameExit = True
 
             if event.type == pygame.KEYDOWN:
+                if pup.typingState != None:
+                    if event.key == pygame.K_RETURN:
+                        if pup.typingState == 'save':
+                            utils.savePup(pup.inputtedText)
+                            pup.savedPup = True
+                        if pup.typingState == 'load':
+                            if utils.checkValidName(pup.inputtedText):
+                                utils.loadPup(pup.inputtedText)
+                        pup.typingState = None
+                        pup.inputtedText = ""
+
+                    if event.key == pygame.K_ESCAPE:
+                        pup.typingState = None
+                        pup.inputtedText = ""
+
+                    if event.key == pygame.K_BACKSPACE:
+                        pup.inputtedText = pup.inputtedText[:-1]
+                    else:
+                        if len(pup.inputtedText) < 50:
+                            pup.inputtedText += event.unicode
+
+                    key.refresh.trig = False
+                    key.save.trig = False
+                    key.load.trig = False
+
                 if event.key == pygame.K_r:
                     key.refresh.trig = True
                     key.refresh.status = 'pressed'
+                if event.key == pygame.K_s:
+                    key.save.trig = True
+                    key.save.status = 'pressed'
+                if event.key == pygame.K_l:
+                    key.load.trig = True
+                    key.load.status = 'pressed'
 
             if event.type == pygame.KEYUP:
                 if event.key == pygame.K_r:
                     key.refresh.status = 'idle'
+                if event.key == pygame.K_s:
+                    key.save.status = 'idle'
+                if event.key == pygame.K_l:
+                    key.load.status = 'idle'
 
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    if key.leftClick.status == 'idle':
+                        key.leftClick.trig = True
+                        key.leftClick.status = 'pressed'
+
+            if event.type == pygame.MOUSEBUTTONUP:
+                if event.button == 1:
+                    key.leftClick.status = 'idle'
 
         gameDisplay.fill(GRAY)
         pup.gameAction()
-        # pup.pupAction()
         pup.draw()
-        # gameClock.update()
-        # gameClock.checkIfDoBlink()
 
         pygame.display.flip()
         clock.tick(60)
