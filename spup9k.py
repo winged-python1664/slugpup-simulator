@@ -111,6 +111,7 @@ class GameKeyInput:
         self.refresh = self.Keyname('idle',False)
         self.save = self.Keyname('idle',False)
         self.load = self.Keyname('idle',False)
+        self.toggleKeybind = self.Keyname('idle',False)
 
     class Keyname:
 
@@ -619,6 +620,7 @@ class Slugpup:
 
         self.foodShown = False
         self.foodRect = None
+        self.keybindShown = True
 
         self.idleLower = False
         self.blinking = False
@@ -717,14 +719,19 @@ class Slugpup:
 
     def draw(self):
 
-        self.drawPup(self.currAction)
+        if not self.keybindShown:
 
-        self.drawFoodDisplay()
+            self.drawPup(self.currAction)
 
-        self.drawPersInfo()
+            self.drawFoodDisplay()
+
+            self.drawPersInfo()
 
         if self.typingState != None:
             self.drawTextInput(self.typingState)
+
+        if self.keybindShown and self.typingState == None:
+            self.drawKeybindDisplay()
 
     def drawFoodDisplay(self):
 
@@ -805,6 +812,29 @@ class Slugpup:
 
         # self.saveRect = pygame.Rect((75,35,DISPLAY_WIDTH-75,0))
         self.saveRect = pygame.draw.rect(gameDisplay, GREENSCREEN, (75,35,DISPLAY_WIDTH-75,0))
+
+    def drawKeybindDisplay(self):
+
+        mainWindowSur = pygame.Surface((DISPLAY_WIDTH/1.1,DISPLAY_HEIGHT/2))
+        mainWindowSur.fill(PUP_BODY)
+
+        text = [
+            "R- reroll",
+            "S- save",
+            "L- load",
+            "K- show/hide keybinds window"
+        ]
+
+        count = 0
+        indent = mainWindowSur.height // len(text) + 1
+
+        for t in text:
+            line = fontHeaderText.render(t,False,WHITE)
+
+            mainWindowSur.blit(line, (5,count*indent))
+            count += 1
+
+        gameDisplay.blit(mainWindowSur, (DISPLAY_WIDTH/2-mainWindowSur.width/2,DISPLAY_HEIGHT/2-mainWindowSur.height/2))
 
     def drawTextInput(self,state="save"):
 
@@ -994,20 +1024,32 @@ class Slugpup:
 
         if self.typingState == None:
 
-            if key.refresh.trig:
-                self.rerollNoBW()
-                key.refresh.trig = False
+            if self.keybindShown == False:
+                if key.refresh.trig:
+                    self.rerollNoBW()
+                    key.refresh.trig = False
 
             if key.save.trig:
                 if self.savedPup == False:
                     self.typingState = 'save'
+
+                if self.keybindShown:
+                    self.keybindShown = False
 
                 key.save.trig = False
 
             if key.load.trig:
                 self.typingState = 'load'
 
+                if self.keybindShown:
+                    self.keybindShown = False
+
                 key.load.trig = False
+
+            if key.toggleKeybind.trig:
+                self.keybindShown = not self.keybindShown
+
+                key.toggleKeybind.trig = False
 
             if key.leftClick.trig:
                 if self.foodShown and self.foodRect != None:
@@ -1026,7 +1068,6 @@ class Slugpup:
                         self.typingState = 'save'
 
                 key.leftClick.trig = False
-
 
 
 def gameloop():
@@ -1074,6 +1115,9 @@ def gameloop():
                 if event.key == pygame.K_l:
                     key.load.trig = True
                     key.load.status = 'pressed'
+                if event.key == pygame.K_k:
+                    key.toggleKeybind.trig = True
+                    key.toggleKeybind.status = 'pressed'
 
             if event.type == pygame.KEYUP:
                 if event.key == pygame.K_r:
@@ -1082,6 +1126,8 @@ def gameloop():
                     key.save.status = 'idle'
                 if event.key == pygame.K_l:
                     key.load.status = 'idle'
+                if event.key == pygame.K_k:
+                    key.toggleKeybind.status = 'idle'
 
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 1:
